@@ -85,7 +85,8 @@ release:
   channels: []
 
 escalate:
-  ask_before_acting: [breaking_change]
+  # Owner ruling 2026-12-05: no category asks a human; the platform's hardcoded asks (security, license, CLA) stay.
+  ask_before_acting: []
 
 # First-tier security advisories are read against the versions this repo runs, and a fix is filed
 # when one is in a vulnerable range.
