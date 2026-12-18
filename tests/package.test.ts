@@ -11,6 +11,16 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
   const consumer = path.join(temp, "consumer");
   const run = (command: string, args: string[], cwd: string) =>
     execFileSync(command, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const runShim = (command: string, args: string[], cwd: string) => {
+    if (process.platform !== "win32") return run(command, args, cwd);
+    const quoted = [command.endsWith(".cmd") ? command : `${command}.cmd`, ...args].map((arg) => `"${arg}"`);
+    return execFileSync(process.env.ComSpec || "cmd.exe", ["/d", "/s", "/c", `"${quoted.join(" ")}"`], {
+      cwd,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsVerbatimArguments: true,
+    }).trim();
+  };
 
   try {
     fs.mkdirSync(project);
@@ -24,9 +34,9 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
       process.platform === "win32" ? "junction" : "dir",
     );
     const tsc = path.join(root, "node_modules", ".bin", "tsc");
-    run(tsc, ["-p", "tsconfig.json"], project);
-    const tarball = run("npm", ["pack", "--ignore-scripts", "--pack-destination", temp], project).split("\n").pop();
-    const commander = run(
+    runShim(tsc, ["-p", "tsconfig.json"], project);
+    const tarball = runShim("npm", ["pack", "--ignore-scripts", "--pack-destination", temp], project).split("\n").pop();
+    const commander = runShim(
       "npm",
       ["pack", "--ignore-scripts", "--pack-destination", temp],
       path.join(root, "node_modules", "commander"),
@@ -35,7 +45,7 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
       .pop();
     if (!tarball || !commander) throw new Error("npm pack did not return a tarball name");
     fs.writeFileSync(path.join(consumer, "package.json"), '{"private":true}');
-    run(
+    runShim(
       "npm",
       [
         "install",
@@ -59,7 +69,7 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
         include: ["consumer.ts"],
       }),
     );
-    run(tsc, ["-p", "tsconfig.json"], consumer);
+    runShim(tsc, ["-p", "tsconfig.json"], consumer);
     expect(
       run("node", ["-e", 'if (typeof require("ai-media-cli").AIImageClient !== "function") process.exit(1)'], consumer),
     ).toBe("");
@@ -77,8 +87,8 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
     const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
     for (const binary of ["ai-media-cli", "ai-image"]) {
       const executable = path.join(consumer, "node_modules", ".bin", binary);
-      expect(run(executable, ["--version"], consumer)).toBe(version);
-      expect(run(executable, ["--help"], consumer)).toContain("Usage:");
+      expect(runShim(executable, ["--version"], consumer)).toBe(version);
+      expect(runShim(executable, ["--help"], consumer)).toContain("Usage:");
     }
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
