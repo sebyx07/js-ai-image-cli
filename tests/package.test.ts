@@ -33,8 +33,8 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
       path.join(project, "node_modules"),
       process.platform === "win32" ? "junction" : "dir",
     );
-    const tsc = path.join(root, "node_modules", ".bin", "tsc");
-    runShim(tsc, ["-p", "tsconfig.json"], project);
+    const tsc = path.join(root, "node_modules", ".bin", process.platform === "win32" ? "tsc.exe" : "tsc");
+    run(tsc, ["-p", "tsconfig.json"], project);
     const tarball = runShim("npm", ["pack", "--ignore-scripts", "--pack-destination", temp], project).split("\n").pop();
     const commander = runShim(
       "npm",
@@ -69,7 +69,7 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
         include: ["consumer.ts"],
       }),
     );
-    runShim(tsc, ["-p", "tsconfig.json"], consumer);
+    run(tsc, ["-p", "tsconfig.json"], consumer);
     expect(
       run("node", ["-e", 'if (typeof require("ai-media-cli").AIImageClient !== "function") process.exit(1)'], consumer),
     ).toBe("");
