@@ -18,7 +18,11 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
     for (const name of ["package.json", "tsconfig.json", "README.md", "LICENSE", "src"]) {
       fs.cpSync(path.join(root, name), path.join(project, name), { recursive: true });
     }
-    fs.symlinkSync(path.join(root, "node_modules"), path.join(project, "node_modules"), "dir");
+    fs.symlinkSync(
+      path.join(root, "node_modules"),
+      path.join(project, "node_modules"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
     const tsc = path.join(root, "node_modules", ".bin", "tsc");
     run(tsc, ["-p", "tsconfig.json"], project);
     const tarball = run("npm", ["pack", "--ignore-scripts", "--pack-destination", temp], project).split("\n").pop();
