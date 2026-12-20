@@ -104,6 +104,28 @@ describe("CLI commands", () => {
   });
 
   describe("dialogue command", () => {
+    it("passes an explicit provider to the dialogue endpoint", async () => {
+      const originalKey = process.env.AI_IMAGE_API_KEY;
+      process.env.AI_IMAGE_API_KEY = "sk_test_dialogue";
+      let body = "";
+      globalThis.fetch = mock((_url: unknown, init: RequestInit) => {
+        body = String(init.body);
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ generation_id: "d" }) });
+      }) as unknown as typeof fetch;
+      try {
+        const { registerDialogueCommand } = await import("../src/commands/dialogue");
+        const program = new Command();
+        registerDialogueCommand(program);
+        await program.parseAsync(
+          ["dialogue", "-d", '[{"text":"Hello","voice":"Liam"}]', "--provider", "elevenlabs-v4-turbo"],
+          { from: "user" },
+        );
+        expect(JSON.parse(body).provider).toBe("elevenlabs-v4-turbo");
+      } finally {
+        if (originalKey === undefined) delete process.env.AI_IMAGE_API_KEY;
+        else process.env.AI_IMAGE_API_KEY = originalKey;
+      }
+    });
     it("should exit with error on invalid JSON for --dialogue", async () => {
       const originalKey = process.env.AI_IMAGE_API_KEY;
       process.env.AI_IMAGE_API_KEY = "sk_test_dialogue";
@@ -136,6 +158,31 @@ describe("CLI commands", () => {
   });
 
   describe("generate command", () => {
+    it("keeps sound off by default and supports both explicit settings", async () => {
+      const originalKey = process.env.AI_IMAGE_API_KEY;
+      process.env.AI_IMAGE_API_KEY = "sk_test_generate";
+      let body = "";
+      globalThis.fetch = mock((_url: unknown, init: RequestInit) => {
+        body = String(init.body);
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ generation_id: "g" }) });
+      }) as unknown as typeof fetch;
+      try {
+        const { registerGenerateCommand } = await import("../src/commands/generate");
+        for (const [flags, expected] of [
+          [[], false],
+          [["--sound"], true],
+          [["--no-sound"], false],
+        ] as const) {
+          const program = new Command();
+          registerGenerateCommand(program);
+          await program.parseAsync(["generate", "-p", "test", "-m", "test", ...flags], { from: "user" });
+          expect(JSON.parse(body).sound).toBe(expected);
+        }
+      } finally {
+        if (originalKey === undefined) delete process.env.AI_IMAGE_API_KEY;
+        else process.env.AI_IMAGE_API_KEY = originalKey;
+      }
+    });
     it("should build correct request body from CLI options", async () => {
       let capturedBody: string | undefined;
       globalThis.fetch = mock((_url: unknown, init: RequestInit) => {

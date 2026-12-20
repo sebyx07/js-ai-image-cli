@@ -46,6 +46,15 @@ describe("APIError", () => {
     expect(error.isValidationError).toBe(true);
   });
 
+  it("recognizes documented validation errors without treating every 400 as validation", () => {
+    const body = '{"error":"invalid_request","message":"invalid field"}';
+    const error = new APIError(400, body);
+    expect(error.isValidationError).toBe(true);
+    expect(error.responseBody).toBe(body);
+    expect(new APIError(400, '{"error":"invalid_model"}').isValidationError).toBe(false);
+    expect(new APIError(400, "not json").isValidationError).toBe(false);
+  });
+
   it("should identify 429 as rate limited", () => {
     const error = new APIError(429, "{}");
     expect(error.isRateLimited).toBe(true);

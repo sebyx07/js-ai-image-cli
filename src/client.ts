@@ -110,10 +110,11 @@ export class AIImageClient {
     formData.append("file", new Blob([fileBuffer]), fileName);
 
     const params = bucket ? `?bucket=${encodeURIComponent(bucket)}` : "";
-    return this.request<UploadResponse>(`/v1/upload/media${params}`, {
+    const response = await this.request<UploadResponse>(`/v1/upload/media${params}`, {
       method: "POST",
       body: formData,
     });
+    return { ...response, url: response.url ?? response.urls?.[0] };
   }
 
   async generateMusic(req: GenerateMusicRequest): Promise<GenerateResponse> {
@@ -130,7 +131,7 @@ export class AIImageClient {
   async generateDialogue(req: GenerateDialogueRequest): Promise<GenerateResponse> {
     return this.request<GenerateResponse>("/v1/generate/dialogue", {
       method: "POST",
-      body: JSON.stringify(req),
+      body: JSON.stringify({ ...req, provider: req.provider ?? "elevenlabs-v4" }),
     });
   }
 
