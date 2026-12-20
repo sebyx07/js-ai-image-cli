@@ -166,7 +166,7 @@ ai-media-cli music -p "lo-fi hip hop beat" --instrumental --wait
 ai-media-cli music -p "epic orchestral soundtrack" -m V5 --wait
 
 # Text-to-speech
-ai-media-cli dialogue -d '[{"text":"Hello!","voice":"Adam"},{"text":"Hi!","voice":"Emily"}]'
+ai-media-cli dialogue --provider elevenlabs-v4 -d '[{"text":"Hello!","voice":"Liam"},{"text":"Hi!","voice":"Sarah"}]'
 
 # Ad copy
 ai-media-cli ad-copy -r https://example.com/ad.png --product-text "Premium headphones" --variants 3
@@ -193,12 +193,14 @@ All `generate` options:
 | `-d, --duration` | Video duration (seconds) | — |
 | `-q, --quality` | Quality level | — |
 | `-s, --seed` | Reproducibility seed | `0` |
-| `--sound` | Enable audio on video | `false` |
+| `--sound`, `--no-sound` | Enable or disable audio on video | `false` |
 | `--fixed-lens` | Fixed camera lens | `false` |
 | `--source-urls` | Source media URLs | — |
 | `-w, --wait` | Poll until done | `false` |
 
 > Full CLI reference: [docs/CLI_REFERENCE.md](docs/CLI_REFERENCE.md)
+
+The CLI keeps its historical sound default of false, unlike the API default of true. The music CLI keeps its historical `V5` default; Kubeez serves it as `V6_1`. These defaults are retained for compatibility.
 
 ---
 
@@ -258,9 +260,10 @@ const result = await client.pollForCompletion(music.generation_id, "music");
 
 ```typescript
 const speech = await client.generateDialogue({
+  provider: "elevenlabs-v4",
   dialogue: [
-    { text: "Welcome to our podcast!", voice: "Adam" },
-    { text: "Thanks for having me!", voice: "Emily" },
+    { text: "Welcome to our podcast!", voice: "Liam" },
+    { text: "Thanks for having me!", voice: "Sarah" },
   ],
   stability: 0.7,
   language_code: "en",
@@ -389,9 +392,11 @@ done
 ### Upload and transform
 
 ```bash
-URL=$(ai-media-cli upload -f photo.jpg | jq -r '.url')
+URL=$(ai-media-cli upload -f photo.jpg | jq -r '.urls[0]')
 ai-media-cli generate -p "anime style" -m 5-lite-image-to-image --type image-to-image --source-urls "$URL" --wait
 ```
+
+Upload responses also expose `url` as a compatibility alias for the first entry, when present.
 
 ### Express API
 

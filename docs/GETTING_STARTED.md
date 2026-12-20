@@ -103,9 +103,9 @@ ai-media-cli music \
 ### Text-to-Speech
 
 ```bash
-ai-media-cli dialogue -d '[
-  {"text": "Hey, welcome to the show!", "voice": "Adam"},
-  {"text": "Thanks for having me!", "voice": "Emily"}
+ai-media-cli dialogue --provider elevenlabs-v4 -d '[
+  {"text": "Hey, welcome to the show!", "voice": "Liam"},
+  {"text": "Thanks for having me!", "voice": "Sarah"}
 ]'
 ```
 
@@ -115,7 +115,7 @@ ai-media-cli dialogue -d '[
 # Upload your source image
 ai-media-cli upload -f ./my-photo.jpg
 
-# Use the returned URL to transform it
+# Use the first URL in the returned urls array to transform it
 ai-media-cli generate \
   -p "turn this into an oil painting" \
   -m 5-lite-image-to-image \

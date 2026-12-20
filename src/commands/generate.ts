@@ -15,6 +15,7 @@ export function registerGenerateCommand(program: Command): void {
     .option("-q, --quality <quality>", "Quality setting")
     .option("-s, --seed <seed>", "Seed for reproducibility")
     .option("--sound", "Enable sound (for video)", false)
+    .option("--no-sound", "Disable sound (for video)")
     .option("--fixed-lens", "Fixed lens mode", false)
     .option("--source-urls <urls...>", "Source media URLs")
     .option("-w, --wait", "Wait for generation to complete", false)

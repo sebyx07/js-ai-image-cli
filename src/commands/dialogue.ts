@@ -9,6 +9,7 @@ export function registerDialogueCommand(program: Command): void {
     .requiredOption("-d, --dialogue <json>", 'Dialogue as JSON array, e.g. \'[{"text":"Hello","voice":"Adam"}]\'')
     .option("-s, --stability <number>", "Voice stability (0-1)", "0.5")
     .option("-l, --language <code>", "Language code", "auto")
+    .option("--provider <provider>", "Dialogue provider (default: elevenlabs-v4)")
     .option("-w, --wait", "Wait for generation to complete", false)
     .action(async (options: Record<string, any>) => {
       let dialogue: DialogueLine[];
@@ -22,6 +23,7 @@ export function registerDialogueCommand(program: Command): void {
       const client = createClient();
       const result = await client.generateDialogue({
         dialogue,
+        provider: options.provider,
         stability: Number.parseFloat(options.stability),
         language_code: options.language,
       });

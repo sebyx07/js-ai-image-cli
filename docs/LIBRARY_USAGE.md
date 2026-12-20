@@ -61,13 +61,15 @@ const video = await client.generateMedia({
   prompt: "gentle camera zoom with parallax effect",
   model: "kling-v2",
   generation_type: "image-to-video",
-  source_media_urls: [upload.url],
+  source_media_urls: upload.urls,
 });
 
 const result = await client.pollForCompletion(video.generation_id);
 ```
 
 ## Music Generation
+
+For compatibility, `upload.url` aliases the first URL when present. Use `urls` for new code.
 
 ```typescript
 const music = await client.generateMusic({
@@ -79,18 +81,23 @@ const music = await client.generateMusic({
 const result = await client.pollForCompletion(music.generation_id, "music");
 ```
 
+Music status can include a numeric row ID and a `songs` array. Poll using the submitted generation ID, not the row ID.
+
 ## Text-to-Speech (Dialogue)
 
 ```typescript
 const speech = await client.generateDialogue({
+  provider: "elevenlabs-v4",
   dialogue: [
-    { text: "Welcome to our show!", voice: "Adam" },
-    { text: "Great to be here.", voice: "Emily" },
+    { text: "Welcome to our show!", voice: "Liam" },
+    { text: "Great to be here.", voice: "Sarah" },
   ],
   stability: 0.7,
   language_code: "en",
 });
 ```
+
+Dialogue arrays default to `elevenlabs-v4` in the client; `elevenlabs-v4-turbo` is also supported. Explicit choices are passed through.
 
 ## Ad Copy Generation
 
@@ -169,5 +176,7 @@ import type {
 ```
 
 ## API Reference
+
+The API defaults media `sound` to true when omitted. The CLI retains its historical false default. Model and generation responses include `total_count`, and `count` and `limit`, respectively. Balance and accepted response fields may be absent or null. `APIError.isValidationError` recognizes documented 400 `invalid_request` responses as well as legacy 422 responses.
 
 For the full API specification, visit [api.kubeez.com/docs](https://api.kubeez.com/docs).

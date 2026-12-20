@@ -110,10 +110,18 @@ export class AIImageClient {
     formData.append("file", new Blob([fileBuffer]), fileName);
 
     const params = bucket ? `?bucket=${encodeURIComponent(bucket)}` : "";
-    return this.request<UploadResponse>(`/v1/upload/media${params}`, {
+    const response = await this.request<UploadResponse | null>(`/v1/upload/media${params}`, {
       method: "POST",
       body: formData,
     });
+    const urls = Array.isArray(response?.urls)
+      ? response.urls.filter((url): url is string => typeof url === "string" && url.trim().length > 0)
+      : [];
+    const legacyUrl = typeof response?.url === "string" && response.url.trim() ? response.url : undefined;
+    if (urls.length === 0 && legacyUrl) urls.push(legacyUrl);
+    const url = urls[0];
+    if (!response || !url) throw new APIError(200, "Upload response contains no usable URL");
+    return { ...response, urls, url };
   }
 
   async generateMusic(req: GenerateMusicRequest): Promise<GenerateResponse> {
@@ -130,7 +138,7 @@ export class AIImageClient {
   async generateDialogue(req: GenerateDialogueRequest): Promise<GenerateResponse> {
     return this.request<GenerateResponse>("/v1/generate/dialogue", {
       method: "POST",
-      body: JSON.stringify(req),
+      body: JSON.stringify({ ...req, provider: req.provider ?? "elevenlabs-v4" }),
     });
   }
 

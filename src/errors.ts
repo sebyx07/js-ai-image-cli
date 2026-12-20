@@ -34,7 +34,14 @@ export class APIError extends Error {
   }
 
   get isValidationError(): boolean {
-    return this.statusCode === 422;
+    if (this.statusCode === 422) return true;
+    if (this.statusCode !== 400) return false;
+    try {
+      const body: unknown = JSON.parse(this.responseBody);
+      return typeof body === "object" && body !== null && "error" in body && body.error === "invalid_request";
+    } catch {
+      return false;
+    }
   }
 
   get isRateLimited(): boolean {

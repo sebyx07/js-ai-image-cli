@@ -21,6 +21,7 @@ export interface Model {
 
 export interface ModelsResponse {
   models: Model[];
+  total_count: number;
 }
 
 export interface GenerateMediaRequest {
@@ -50,6 +51,7 @@ export interface DialogueLine {
 
 export interface GenerateDialogueRequest {
   dialogue: DialogueLine[];
+  provider?: string;
   stability?: number;
   language_code?: string;
 }
@@ -64,52 +66,87 @@ export interface GenerateAdCopyRequest {
 }
 
 export interface GenerationOutput {
-  id: string;
-  media_type: string;
-  url: string;
-  thumbnail_url?: string;
-  optimized_url?: string;
-  width?: number;
-  height?: number;
+  id?: string | null;
+  media_type?: string | null;
+  url?: string | null;
+  thumbnail_url?: string | null;
+  optimized_url?: string | null;
+  optimization_status?: string | null;
+  width?: number | null;
+  height?: number | null;
   duration?: number | null;
   format?: string | null;
-  file_size?: number;
+  file_size?: number | null;
+}
+
+export interface MusicSong {
+  id?: string | number | null;
+  title?: string | null;
+  audio_url?: string | null;
+  stream_url?: string | null;
+  stream_audio_url?: string | null;
+  cover_image_url?: string | null;
+  duration_seconds?: number | null;
+  lyrics?: string | null;
+  style?: string | null;
 }
 
 export interface GenerationStatus {
-  id: string;
-  status: string;
-  model?: string;
-  prompt?: string;
-  generation_type?: string;
-  created_at?: string;
+  id: string | number;
+  status?: string | null;
+  model?: string | null;
+  prompt?: string | null;
+  generation_type?: string | null;
+  created_at?: string | null;
   completed_at?: string | null;
   processing_time_ms?: number | null;
-  credits_deducted?: number;
+  credits_deducted?: number | null;
   error_message?: string | null;
+  progress?: number | null;
+  style?: string | null;
+  title?: string | null;
+  cdn_ready?: boolean | null;
   outputs?: GenerationOutput[];
   result_url?: string;
+  songs?: MusicSong[];
   [key: string]: unknown;
 }
 
 export interface GenerateResponse {
   generation_id: string;
-  status: string;
-  model: string;
-  estimated_cost_credits: number;
-  billing_mode: string;
-  message: string;
+  status?: string | null;
+  model?: string | null;
+  estimated_cost_credits?: number | null;
+  billing_mode?: string | null;
+  message?: string | null;
+  note?: string | null;
+  estimated_time_seconds?: number | null;
+  mode_note?: string | null;
+  max_mode?: boolean | null;
+  draft_generation_id?: string | null;
+  resolution?: string | null;
+  output_format?: string | null;
+  billable_seconds?: number | null;
+  reused?: boolean | null;
   [key: string]: unknown;
 }
 
 export interface BalanceResponse {
   credits: number;
-  message: string;
-  purchase_url: string;
+  message?: string | null;
+  purchase_url?: string | null;
+  team?: Record<string, unknown> | null;
   [key: string]: unknown;
 }
 
 export interface UploadResponse {
+  urls: string[];
+  success: boolean;
+  bucket: string;
+  uploaded: number;
+  message?: string | null;
+  duration_seconds?: number | null;
+  /** Legacy alias for the first URL. */
   url: string;
   [key: string]: unknown;
 }
@@ -122,4 +159,6 @@ export interface GenerationsListParams {
 
 export interface GenerationsListResponse {
   generations: GenerationStatus[];
+  count: number;
+  limit: number;
 }

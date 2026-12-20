@@ -77,12 +77,14 @@ ai-media-cli generate [options]
 | `-d, --duration <sec>` | Video duration | — |
 | `-q, --quality <level>` | Quality | — |
 | `-s, --seed <number>` | Reproducibility seed | `0` |
-| `--sound` | Audio for video | `false` |
+| `--sound`, `--no-sound` | Enable or disable audio for video | `false` |
 | `--fixed-lens` | Fixed camera | `false` |
 | `--source-urls <url...>` | Source media URLs | — |
 | `-w, --wait` | Poll until done | `false` |
 
 **Generation types:** `text-to-image`, `image-to-image`, `text-to-video`, `image-to-video`
+
+The CLI preserves its historical false sound default. The API defaults sound to true when omitted.
 
 ### `music`
 
@@ -99,6 +101,8 @@ ai-media-cli music [options]
 | `-i, --instrumental` | No vocals | `false` |
 | `-w, --wait` | Poll until done | `false` |
 
+The CLI retains its historical `V5` default; the API serves it as `V6_1`. Music polling uses the music status endpoint and may return songs.
+
 ### `dialogue`
 
 Generate multi-speaker dialogue audio (TTS).
@@ -112,8 +116,11 @@ ai-media-cli dialogue [options]
 | `-d, --dialogue <json>` | JSON array (required) | — |
 | `-s, --stability <0-1>` | Voice stability | `0.5` |
 | `-l, --language <code>` | Language | `auto` |
+| `--provider <provider>` | Dialogue provider | `elevenlabs-v4` |
 
-JSON format: `[{"text": "Hello!", "voice": "Adam"}, {"text": "Hi!", "voice": "Emily"}]`
+JSON format: `[{"text": "Hello!", "voice": "Liam"}, {"text": "Hi!", "voice": "Sarah"}]`
+
+Dialogue arrays require `elevenlabs-v4` or `elevenlabs-v4-turbo`. Explicit provider choices are passed through.
 
 ### `ad-copy`
 
@@ -148,6 +155,8 @@ ai-media-cli upload [options]
 |--------|-------------|---------|
 | `-f, --file <path>` | File (required) | — |
 | `-b, --bucket <name>` | Bucket | `media-inputs` |
+
+The JSON response contains `urls`. The client also supplies `url` as a legacy alias for the first URL, when present.
 
 ### `status`
 

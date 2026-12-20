@@ -15,5 +15,6 @@ export type {
   GenerationsListResponse,
   Model,
   ModelsResponse,
+  MusicSong,
   UploadResponse,
 } from "./types";

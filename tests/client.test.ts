@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { AIImageClient } from "../src/client";
+import { APIError } from "../src/errors";
 
 const TEST_API_KEY = "sk_test_1234567890";
 const BASE_URL = "https://api.kubeez.com";
@@ -157,7 +158,11 @@ describe("AIImageClient", () => {
 
   describe("getMusicStatus", () => {
     it("should fetch music generation status", async () => {
-      const mockData = { id: "music-123", status: "completed" };
+      const mockData = {
+        id: 123,
+        status: "completed",
+        songs: [{ title: "Song", audio_url: "https://example.com/a.mp3" }],
+      };
       globalThis.fetch = mockFetchResponse(mockData) as unknown as typeof fetch;
 
       const client = new AIImageClient({ apiKey: TEST_API_KEY });
@@ -168,6 +173,22 @@ describe("AIImageClient", () => {
   });
 
   describe("generateDialogue", () => {
+    it("defaults dialogue arrays to a compatible provider and preserves explicit choices", async () => {
+      globalThis.fetch = mockFetchResponse({ generation_id: "dial-123" }) as unknown as typeof fetch;
+      const client = new AIImageClient({ apiKey: TEST_API_KEY });
+      await client.generateDialogue({ dialogue: [{ text: "Hello", voice: "Liam" }] });
+      expect(globalThis.fetch).toHaveBeenLastCalledWith(
+        `${BASE_URL}/v1/generate/dialogue`,
+        expect.objectContaining({
+          body: JSON.stringify({ dialogue: [{ text: "Hello", voice: "Liam" }], provider: "elevenlabs-v4" }),
+        }),
+      );
+      await client.generateDialogue({ dialogue: [], provider: "elevenlabs-v4-turbo" });
+      expect(globalThis.fetch).toHaveBeenLastCalledWith(
+        `${BASE_URL}/v1/generate/dialogue`,
+        expect.objectContaining({ body: JSON.stringify({ dialogue: [], provider: "elevenlabs-v4-turbo" }) }),
+      );
+    });
     it("should send dialogue generation request", async () => {
       const mockData = { generation_id: "dial-123", status: "pending" };
       globalThis.fetch = mockFetchResponse(mockData) as unknown as typeof fetch;
@@ -197,6 +218,43 @@ describe("AIImageClient", () => {
       });
 
       expect(result).toEqual(mockData);
+    });
+  });
+
+  describe("uploadMedia", () => {
+    it("normalizes a legacy single URL", async () => {
+      const wire = { url: "https://example.com/a", success: true, bucket: "media-inputs", uploaded: 1 };
+      globalThis.fetch = mockFetchResponse(wire) as unknown as typeof fetch;
+      expect(await new AIImageClient({ apiKey: TEST_API_KEY }).uploadMedia("README.md")).toEqual({
+        ...wire,
+        urls: [wire.url],
+      });
+    });
+
+    it("rejects responses without a usable URL", async () => {
+      for (const wire of [{ urls: [] }, { urls: ["", "  "] }, {}, null]) {
+        globalThis.fetch = mockFetchResponse(wire) as unknown as typeof fetch;
+        await expect(new AIImageClient({ apiKey: TEST_API_KEY }).uploadMedia("README.md")).rejects.toBeInstanceOf(
+          APIError,
+        );
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it("preserves documented urls and adds a legacy first-url alias", async () => {
+      const wire = {
+        success: true,
+        urls: ["https://example.com/a", "https://example.com/b"],
+        bucket: "media-inputs",
+        uploaded: 2,
+      };
+      globalThis.fetch = mockFetchResponse(wire) as unknown as typeof fetch;
+      const result = await new AIImageClient({ apiKey: TEST_API_KEY }).uploadMedia("README.md");
+      expect(result).toEqual({ ...wire, url: wire.urls[0] });
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        `${BASE_URL}/v1/upload/media`,
+        expect.objectContaining({ method: "POST", body: expect.any(FormData) }),
+      );
     });
   });
 
