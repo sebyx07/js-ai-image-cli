@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { AIImageClient } from "../src/client";
-import { APIError } from "../src/errors";
+import { APIError, TimeoutError } from "../src/errors";
 
 const TEST_API_KEY = "sk_test_1234567890";
 const BASE_URL = "https://api.kubeez.com";
@@ -488,5 +491,103 @@ describe("AIImageClient", () => {
       const client = new AIImageClient({ apiKey: TEST_API_KEY });
       await expect(client.pollForCompletion("gen-timeout", "media", 10, 2)).rejects.toThrow("did not complete");
     });
+  });
+});
+
+describe("public method HTTP contracts", () => {
+  let originalFetch: typeof globalThis.fetch;
+  let dir: string;
+  let file: string;
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch;
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "media-upload-"));
+    file = path.join(dir, "input.bin");
+    fs.writeFileSync(file, Buffer.from([0, 1, 255]));
+  });
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const methods: [string, (client: AIImageClient, file: string) => Promise<unknown>][] = [
+    ["getModels", (c) => c.getModels()],
+    ["generateMedia", (c) => c.generateMedia({ prompt: "test", model: "model" })],
+    ["getMediaStatus", (c) => c.getMediaStatus("id")],
+    ["uploadMedia", (c, file) => c.uploadMedia(file, "my bucket/a")],
+    ["generateMusic", (c) => c.generateMusic({ prompt: "test" })],
+    ["getMusicStatus", (c) => c.getMusicStatus("id")],
+    ["generateDialogue", (c) => c.generateDialogue({ dialogue: [{ text: "hi", voice: "Adam" }] })],
+    ["generateAdCopy", (c) => c.generateAdCopy({ reference_ad_url: "https://example.com" })],
+    ["getBalance", (c) => c.getBalance()],
+    ["getGenerations", (c) => c.getGenerations()],
+    ["healthCheck", (c) => c.healthCheck()],
+  ];
+
+  for (const [name, invoke] of methods) {
+    const response = { result: "ok", url: "https://example.com/upload" };
+    const expected = name === "uploadMedia" ? { ...response, urls: [response.url] } : response;
+    it(`${name} returns success and rejects a non-retryable HTTP error`, async () => {
+      const client = new AIImageClient({ apiKey: TEST_API_KEY });
+      globalThis.fetch = mockFetchResponse(response) as unknown as typeof fetch;
+      expect(await invoke(client, file)).toEqual(expected);
+      const failingFetch = mockFetchResponse({ detail: "denied" }, 403);
+      globalThis.fetch = failingFetch as unknown as typeof fetch;
+      try {
+        await invoke(client, file);
+        throw new Error("expected APIError");
+      } catch (error) {
+        expect(error).toBeInstanceOf(APIError);
+        expect((error as APIError).statusCode).toBe(403);
+        expect((error as APIError).responseBody).toBe('{"detail":"denied"}');
+      }
+      expect(failingFetch).toHaveBeenCalledTimes(1);
+    });
+
+    for (const status of [500, 429]) {
+      it(`${name} retries ${status} and succeeds`, async () => {
+        let calls = 0;
+        globalThis.fetch = mock(() => {
+          calls++;
+          return Promise.resolve(
+            new Response(JSON.stringify(calls === 1 ? { detail: "retry" } : response), {
+              status: calls === 1 ? status : 200,
+            }),
+          );
+        }) as unknown as typeof fetch;
+        const client = new AIImageClient({ apiKey: TEST_API_KEY });
+        expect(await invoke(client, file)).toEqual(expected);
+        expect(calls).toBe(2);
+      }, 5000);
+    }
+  }
+
+  it("uploads the file as multipart without a manually set content type", async () => {
+    const fetchMock = mock((_url: string, _init: RequestInit) => Promise.resolve(new Response('{"url":"ok"}')));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    await new AIImageClient({ apiKey: TEST_API_KEY }).uploadMedia(file, "my bucket/a");
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${BASE_URL}/v1/upload/media?bucket=my%20bucket%2Fa`);
+    expect(init.method).toBe("POST");
+    expect(init.headers).toEqual(expect.objectContaining({ "X-API-Key": TEST_API_KEY }));
+    expect(init.headers).not.toHaveProperty("Content-Type");
+    const uploaded = (init.body as FormData).get("file") as File;
+    expect(uploaded.name).toBe("input.bin");
+    expect(Array.from(new Uint8Array(await uploaded.arrayBuffer()))).toEqual([0, 1, 255]);
+  });
+
+  it("propagates polling HTTP errors and throws a typed timeout", async () => {
+    const client = new AIImageClient({ apiKey: TEST_API_KEY });
+    globalThis.fetch = mockFetchResponse({ detail: "denied" }, 403) as unknown as typeof fetch;
+    await expect(client.pollForCompletion("id", "music", 0, 2)).rejects.toBeInstanceOf(APIError);
+    globalThis.fetch = mockFetchResponse({ status: "pending" }) as unknown as typeof fetch;
+    try {
+      await client.pollForCompletion("id", "media", 0, 2);
+      throw new Error("expected TimeoutError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(TimeoutError);
+      expect((error as TimeoutError).generationId).toBe("id");
+      expect((error as TimeoutError).attempts).toBe(2);
+    }
   });
 });

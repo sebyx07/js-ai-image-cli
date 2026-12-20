@@ -1,8 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Command } from "commander";
+import { AIImageClient } from "../src/client";
+import { registerAdCopyCommand } from "../src/commands/adcopy";
+import { registerBalanceCommand } from "../src/commands/balance";
+import { registerDialogueCommand } from "../src/commands/dialogue";
+import { registerGenerateCommand } from "../src/commands/generate";
+import { registerGenerationsCommand } from "../src/commands/generations";
+import { registerLoginCommand } from "../src/commands/login";
+import { registerModelsCommand } from "../src/commands/models";
+import { registerMusicCommand } from "../src/commands/music";
+import { registerStatusCommand } from "../src/commands/status";
+import { registerUploadCommand } from "../src/commands/upload";
 
 describe("CLI commands", () => {
   let originalFetch: typeof globalThis.fetch;
@@ -97,7 +108,7 @@ describe("CLI commands", () => {
         if (originalKey !== undefined) {
           process.env.AI_IMAGE_API_KEY = originalKey;
         } else {
-          process.env.AI_IMAGE_API_KEY = undefined;
+          delete process.env.AI_IMAGE_API_KEY;
         }
       }
     });
@@ -155,7 +166,7 @@ describe("CLI commands", () => {
         if (originalKey !== undefined) {
           process.env.AI_IMAGE_API_KEY = originalKey;
         } else {
-          process.env.AI_IMAGE_API_KEY = undefined;
+          delete process.env.AI_IMAGE_API_KEY;
         }
       }
     });
@@ -223,9 +234,178 @@ describe("CLI commands", () => {
         if (originalKey !== undefined) {
           process.env.AI_IMAGE_API_KEY = originalKey;
         } else {
-          process.env.AI_IMAGE_API_KEY = undefined;
+          delete process.env.AI_IMAGE_API_KEY;
         }
       }
     });
+  });
+});
+
+describe("CLI dispatch contracts", () => {
+  let key: string | undefined;
+  let output: string[];
+  let errors: string[];
+  let log: ReturnType<typeof spyOn>;
+  let errorLog: ReturnType<typeof spyOn>;
+
+  beforeEach(() => {
+    key = process.env.AI_IMAGE_API_KEY;
+    process.env.AI_IMAGE_API_KEY = "test-key-12345678";
+    output = [];
+    errors = [];
+    log = spyOn(console, "log").mockImplementation((...args) => output.push(args.map(String).join(" ")));
+    errorLog = spyOn(console, "error").mockImplementation((...args) => errors.push(args.map(String).join(" ")));
+  });
+  afterEach(() => {
+    log.mockRestore();
+    errorLog.mockRestore();
+    if (key === undefined) delete process.env.AI_IMAGE_API_KEY;
+    else process.env.AI_IMAGE_API_KEY = key;
+  });
+
+  const cases = [
+    {
+      register: registerModelsCommand,
+      args: ["models", "-t", "image", "--json"],
+      method: "getModels",
+      expected: ["image"],
+    },
+    {
+      register: registerGenerateCommand,
+      args: ["generate", "-p", "hello", "-m", "model"],
+      method: "generateMedia",
+      expected: [expect.objectContaining({ prompt: "hello", model: "model" })],
+    },
+    {
+      register: registerMusicCommand,
+      args: ["music", "-p", "song", "-i"],
+      method: "generateMusic",
+      expected: [{ prompt: "song", model: "V5", instrumental: true }],
+    },
+    {
+      register: registerDialogueCommand,
+      args: ["dialogue", "-d", '[{"text":"hi","voice":"Adam"}]'],
+      method: "generateDialogue",
+      expected: [
+        { dialogue: [{ text: "hi", voice: "Adam" }], provider: undefined, stability: 0.5, language_code: "auto" },
+      ],
+    },
+    {
+      register: registerAdCopyCommand,
+      args: ["ad-copy", "-r", "https://example.com", "-v", "2"],
+      method: "generateAdCopy",
+      expected: [expect.objectContaining({ reference_ad_url: "https://example.com", variant_count: 2 })],
+    },
+    {
+      register: registerUploadCommand,
+      args: ["upload", "-f", "file.png", "-b", "bucket"],
+      method: "uploadMedia",
+      expected: ["file.png", "bucket"],
+    },
+    { register: registerBalanceCommand, args: ["balance", "--json"], method: "getBalance", expected: [] },
+    {
+      register: registerGenerationsCommand,
+      args: ["generations", "-s", "completed", "-m", "model", "-t", "image"],
+      method: "getGenerations",
+      expected: [{ status: "completed", model: "model", generation_type: "image" }],
+    },
+    { register: registerStatusCommand, args: ["status", "-i", "id"], method: "getMediaStatus", expected: ["id"] },
+    {
+      register: registerStatusCommand,
+      args: ["status", "-i", "id", "-t", "music"],
+      method: "getMusicStatus",
+      expected: ["id"],
+    },
+    {
+      register: registerStatusCommand,
+      args: ["status", "-i", "id", "-w"],
+      method: "pollForCompletion",
+      expected: ["id", "media"],
+    },
+  ] as const;
+
+  for (const testCase of cases) {
+    it(`dispatches ${testCase.args.join(" ")} and propagates client errors`, async () => {
+      const method = spyOn(AIImageClient.prototype, testCase.method).mockResolvedValue({ marker: "result" } as never);
+      try {
+        const program = new Command();
+        testCase.register(program);
+        await program.parseAsync([...testCase.args], { from: "user" });
+        expect(method).toHaveBeenCalledWith(...testCase.expected);
+        expect(output.join(" ")).toContain("result");
+        method.mockRejectedValueOnce(new Error("client failure"));
+        const failingProgram = new Command();
+        testCase.register(failingProgram);
+        await expect(failingProgram.parseAsync([...testCase.args], { from: "user" })).rejects.toThrow("client failure");
+      } finally {
+        method.mockRestore();
+      }
+    });
+  }
+
+  it("dispatches generation wait to the appropriate polling method", async () => {
+    const generate = spyOn(AIImageClient.prototype, "generateMusic").mockResolvedValue({
+      generation_id: "id",
+    } as never);
+    const poll = spyOn(AIImageClient.prototype, "pollForCompletion").mockResolvedValue({
+      status: "completed",
+    } as never);
+    try {
+      const program = new Command();
+      registerMusicCommand(program);
+      await program.parseAsync(["music", "-p", "song", "--wait"], { from: "user" });
+      expect(poll).toHaveBeenCalledWith("id", "music");
+      expect(output.join(" ")).toContain("completed");
+    } finally {
+      generate.mockRestore();
+      poll.mockRestore();
+    }
+  });
+
+  it("dispatches login and logout without writing the real config", async () => {
+    const exists = spyOn(fs, "existsSync").mockReturnValue(true);
+    const read = spyOn(fs, "readFileSync").mockReturnValue('{"apiKey":"old","apiUrl":"https://example.com"}' as never);
+    const write = spyOn(fs, "writeFileSync").mockImplementation(() => {});
+    try {
+      const login = new Command();
+      registerLoginCommand(login);
+      await login.parseAsync(["login", "new-key"], { from: "user" });
+      expect(JSON.parse(String(write.mock.calls[0][1]))).toEqual({ apiKey: "new-key", apiUrl: "https://example.com" });
+      const logout = new Command();
+      registerLoginCommand(logout);
+      await logout.parseAsync(["logout"], { from: "user" });
+      expect(JSON.parse(String(write.mock.calls[1][1]))).toEqual({ apiUrl: "https://example.com" });
+      expect(output.join(" ")).toContain("API key removed");
+    } finally {
+      exists.mockRestore();
+      read.mockRestore();
+      write.mockRestore();
+    }
+  });
+
+  it("handles whoami balance success, failure and missing key", async () => {
+    const balance = spyOn(AIImageClient.prototype, "getBalance").mockResolvedValue({ credits: 7 } as never);
+    const exists = spyOn(fs, "existsSync").mockReturnValue(false);
+    try {
+      const run = async () => {
+        const program = new Command();
+        registerLoginCommand(program);
+        await program.parseAsync(["whoami"], { from: "user" });
+      };
+      await run();
+      expect(balance).toHaveBeenCalledTimes(1);
+      expect(output.join(" ")).toContain("Credits: 7");
+      expect(output.join(" ")).toContain("environment variable");
+      balance.mockRejectedValueOnce(new Error("balance unavailable"));
+      await run();
+      expect(errors.join(" ")).toContain("Could not fetch balance: balance unavailable");
+      delete process.env.AI_IMAGE_API_KEY;
+      await run();
+      expect(errors.join(" ")).toContain("No API key found");
+      expect(balance).toHaveBeenCalledTimes(2);
+    } finally {
+      balance.mockRestore();
+      exists.mockRestore();
+    }
   });
 });
