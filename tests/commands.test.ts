@@ -396,6 +396,8 @@ describe("CLI dispatch contracts", () => {
       expect(balance).toHaveBeenCalledTimes(1);
       expect(output.join(" ")).toContain("Credits: 7");
       expect(output.join(" ")).toContain("environment variable");
+      expect(output.join(" ")).toContain("test-key...5678");
+      expect(output.join(" ")).not.toContain("test-key-12345678");
       balance.mockRejectedValueOnce(new Error("balance unavailable"));
       await run();
       expect(errors.join(" ")).toContain("Could not fetch balance: balance unavailable");
