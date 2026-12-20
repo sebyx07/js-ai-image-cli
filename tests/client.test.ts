@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { AIImageClient } from "../src/client";
+import { APIError } from "../src/errors";
 
 const TEST_API_KEY = "sk_test_1234567890";
 const BASE_URL = "https://api.kubeez.com";
@@ -221,6 +222,25 @@ describe("AIImageClient", () => {
   });
 
   describe("uploadMedia", () => {
+    it("normalizes a legacy single URL", async () => {
+      const wire = { url: "https://example.com/a", success: true, bucket: "media-inputs", uploaded: 1 };
+      globalThis.fetch = mockFetchResponse(wire) as unknown as typeof fetch;
+      expect(await new AIImageClient({ apiKey: TEST_API_KEY }).uploadMedia("README.md")).toEqual({
+        ...wire,
+        urls: [wire.url],
+      });
+    });
+
+    it("rejects responses without a usable URL", async () => {
+      for (const wire of [{ urls: [] }, { urls: ["", "  "] }, {}, null]) {
+        globalThis.fetch = mockFetchResponse(wire) as unknown as typeof fetch;
+        await expect(new AIImageClient({ apiKey: TEST_API_KEY }).uploadMedia("README.md")).rejects.toBeInstanceOf(
+          APIError,
+        );
+        expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+      }
+    });
+
     it("preserves documented urls and adds a legacy first-url alias", async () => {
       const wire = {
         success: true,

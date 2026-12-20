@@ -121,6 +121,10 @@ describe("CLI commands", () => {
           { from: "user" },
         );
         expect(JSON.parse(body).provider).toBe("elevenlabs-v4-turbo");
+        const defaultProgram = new Command();
+        registerDialogueCommand(defaultProgram);
+        await defaultProgram.parseAsync(["dialogue", "-d", '[{"text":"Hello","voice":"Liam"}]'], { from: "user" });
+        expect(JSON.parse(body).provider).toBe("elevenlabs-v4");
       } finally {
         if (originalKey === undefined) delete process.env.AI_IMAGE_API_KEY;
         else process.env.AI_IMAGE_API_KEY = originalKey;

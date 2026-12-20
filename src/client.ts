@@ -110,11 +110,18 @@ export class AIImageClient {
     formData.append("file", new Blob([fileBuffer]), fileName);
 
     const params = bucket ? `?bucket=${encodeURIComponent(bucket)}` : "";
-    const response = await this.request<UploadResponse>(`/v1/upload/media${params}`, {
+    const response = await this.request<UploadResponse | null>(`/v1/upload/media${params}`, {
       method: "POST",
       body: formData,
     });
-    return { ...response, url: response.url ?? response.urls?.[0] };
+    const urls = Array.isArray(response?.urls)
+      ? response.urls.filter((url): url is string => typeof url === "string" && url.trim().length > 0)
+      : [];
+    const legacyUrl = typeof response?.url === "string" && response.url.trim() ? response.url : undefined;
+    if (urls.length === 0 && legacyUrl) urls.push(legacyUrl);
+    const url = urls[0];
+    if (!response || !url) throw new APIError(200, "Upload response contains no usable URL");
+    return { ...response, urls, url };
   }
 
   async generateMusic(req: GenerateMusicRequest): Promise<GenerateResponse> {
