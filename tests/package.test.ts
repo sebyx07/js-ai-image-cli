@@ -85,6 +85,8 @@ it("ships usable declarations, root exports, and both CLI binaries", () => {
       ),
     ).toBe("");
     const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
+    const builtCli = path.join(consumer, "node_modules", "ai-media-cli", "dist", "bin", "cli.js");
+    expect(run("node", [builtCli, "--help"], consumer)).toContain("Usage:");
     for (const binary of ["ai-media-cli", "ai-image"]) {
       const executable = path.join(consumer, "node_modules", ".bin", binary);
       expect(runShim(executable, ["--version"], consumer)).toBe(version);
