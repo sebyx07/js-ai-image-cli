@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=https://developerz.ai/schemas/maintainer.v1.json
 # developerz.ai maintainer policy for sebyx07/js-ai-image-cli (npm package `ai-media-cli`)
 #
-# AI-MAINTAINED, tier B (OSS library). The agent triages, answers, reviews, merges on a green
-# `test-and-lint` and closes what has stalled. Publishing is release.yml's job: a published GitHub
+# AI-MAINTAINED, tier B (OSS library). The agent triages, answers, reviews and closes what
+# has stalled. It merges its own and the dependency bots' PRs on a green `test-and-lint`; a person
+# merges the rest. Publishing is release.yml's job: a published GitHub
 # release runs `npm publish --provenance` through npm trusted publishing (OIDC), no token.
 #
 # `pr.required_checks` names `test-and-lint`, the ci.yml job (it has no `name:`, so the check run
@@ -37,11 +38,9 @@ handoff:
 pr:
   wait_for_other_bots: []
   auto_merge: true
-  # `any` covers every author for ordinary changes. It does not reach an outside author's pull
-  # request that touches CI, release, dependency or agent-instruction paths (.github/, the manifest
-  # and lockfile, CLAUDE.md, .dz/): the platform holds those for the owner whatever this file says,
-  # and no key here releases them. Dependency bots are not outside authors.
-  auto_merge_scope: any
+  # The bot merges its own and the dependency bots' pull requests. It reviews everyone else's, and a
+  # person with write access merges those once CI is green and every comment is resolved.
+  auto_merge_scope: own_and_dependency_bots
   require_review: true
   required_checks:
     - "test-and-lint"
