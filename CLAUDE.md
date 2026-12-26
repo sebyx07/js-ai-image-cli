@@ -20,6 +20,10 @@ Every agent run on this repository loads this file as its project brain.
 | Runtime and tools | Node >= 18, Bun, TypeScript, Commander, Biome |
 | API | Kubeez, `https://api.kubeez.com`, `X-API-Key` authentication; [API reference](https://api.kubeez.com/docs) |
 
+## Finding code: ulsp
+
+Ask the `ulsp` MCP server before a grep and read loop: `explore` for where something is and how it works, `relations` for who calls it. Before you change a symbol run `impact`, and fix the cause its callers share. Grep stays right for strings, comments and config.
+
 ## Commands
 
 Run from the repository root.
