@@ -17,7 +17,7 @@ Every agent run on this repository loads this file as its project brain.
 | Item | Choice |
 | --- | --- |
 | Package | `ai-media-cli`, CLI and TypeScript library for image, video, music and speech generation |
-| Runtime and tools | Node >= 18, Bun, TypeScript, Commander, Biome |
+| Runtime and tools | Node >= 22.12.0, Bun, TypeScript, Commander, Biome |
 | API | Kubeez, `https://api.kubeez.com`, `X-API-Key` authentication; [API reference](https://api.kubeez.com/docs) |
 
 ## Finding code: ulsp
